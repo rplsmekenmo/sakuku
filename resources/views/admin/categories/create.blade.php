@@ -1,0 +1,109 @@
+@extends('layouts.admin')
+
+@section('title', 'Tambah Kategori')
+@section('page-heading', 'Tambah Kategori')
+
+@section('content')
+
+<div class="page-intro">
+    <h2>Tambah Kategori</h2>
+    <p>Buat kategori baru untuk mengelompokkan transaksi pengguna SakuKu.</p>
+</div>
+
+@if ($errors->any())
+<div class="admin-alert alert-error">
+    <i data-lucide="alert-circle"></i>
+    <div>
+        <strong>Terjadi kesalahan!</strong>
+        <ul>
+            @foreach ($errors->all() as $error)
+                <li>{{ $error }}</li>
+            @endforeach
+        </ul>
+    </div>
+</div>
+@endif
+
+<div class="admin-panel">
+
+    <div class="admin-panel-header">
+        <div>
+            <h3>Informasi Kategori</h3>
+            <p>Lengkapi informasi kategori yang ingin ditambahkan.</p>
+        </div>
+
+        <a href="{{ route('admin.categories.index') }}"
+            class="admin-back-btn">
+            <i data-lucide="arrow-left"></i>
+            Kembali
+        </a>
+    </div>
+
+    <form action="{{ route('admin.categories.store') }}" method="POST">
+        @csrf
+
+        <div class="admin-form-grid">
+
+            <div class="admin-form-group">
+                <label for="name">Nama Kategori <span>*</span></label>
+
+                <input
+                    type="text"
+                    id="name"
+                    name="name"
+                    value="{{ old('name') }}"
+                    placeholder="Contoh: Gaji Bulanan"
+                    required
+                >
+
+                @error('name')
+                    <small class="admin-field-error">{{ $message }}</small>
+                @enderror
+            </div>
+
+            <div class="admin-form-group">
+                <label for="type">Tipe Kategori <span>*</span></label>
+
+                <select id="type" name="type" required>
+                    <option value="">Pilih tipe kategori</option>
+
+                    <option value="income" {{ old('type') == 'income' ? 'selected' : '' }}>
+                        Income (Pemasukan)
+                    </option>
+
+                    <option value="expense" {{ old('type') == 'expense' ? 'selected' : '' }}>
+                        Expense (Pengeluaran)
+                    </option>
+                </select>
+
+                @error('type')
+                    <small class="admin-field-error">{{ $message }}</small>
+                @enderror
+            </div>
+
+            <x-icon-color-picker
+                :icon-value="old('icon', 'tag')"
+                :color-value="old('color', '#7C4DFF')"
+            />
+
+        </div>
+
+        <div class="admin-form-actions">
+
+            <a href="{{ route('admin.categories.index') }}"
+                class="admin-cancel-btn">
+                Batal
+            </a>
+
+            <button type="submit" class="admin-submit-btn">
+                <i data-lucide="save"></i>
+                Simpan Kategori
+            </button>
+
+        </div>
+
+    </form>
+
+</div>
+
+@endsection
