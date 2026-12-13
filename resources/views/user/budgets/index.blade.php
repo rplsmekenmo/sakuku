@@ -135,9 +135,11 @@
                         </strong>
                     </div>
 
-                    <div
-                        class="budget-progress-bar {{ $conditionClass }}"
-                        data-progress="{{ $progress }}">
+                    <div class="budget-progress-track">
+                        <div
+                            class="budget-progress-bar {{ $conditionClass }}"
+                            data-progress="{{ $progress }}">
+                        </div>
                     </div>
 
                     <div class="budget-spending-info">

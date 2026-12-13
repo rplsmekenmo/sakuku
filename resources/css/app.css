@@ -304,6 +304,10 @@ body.drawer-lock {
     overflow: hidden;
 }
 
+body.drawer-lock .mobile-bottom-nav {
+    pointer-events: none;
+}
+
 a {
     text-decoration: none;
     color: inherit;
@@ -339,7 +343,6 @@ p {
     min-height: 100vh;
     width: 100%;
     position: relative;
-    z-index: 1;
 }
 
 .sidebar-backdrop {
@@ -1954,6 +1957,7 @@ p {
     display: flex;
     justify-content: space-between;
     align-items: center;
+    gap: 12px;
     padding: 16px 22px;
 }
 
@@ -2972,6 +2976,20 @@ p {
         padding: 3px;
     }
 
+    /* Notification dropdown: anchor to the header (full width) instead of the bell,
+       so it never overflows the left edge on narrow phone screens */
+    .notification-wrapper {
+        position: static;
+    }
+
+    .notification-dropdown {
+        left: 12px;
+        right: 12px;
+        top: calc(100% + 8px);
+        width: auto;
+        max-width: none;
+    }
+
     /* Mobile Bottom Navigation */
     .mobile-bottom-nav {
         display: flex;
@@ -3122,10 +3140,39 @@ p {
 
     .calendar-navigation {
         padding: 14px;
+        gap: 10px;
+        flex-wrap: wrap;
     }
 
     .calendar-navigation h2 {
         font-size: 15px;
+        text-align: center;
+    }
+
+    .public-id-box {
+        flex-wrap: wrap;
+        gap: 10px;
+    }
+
+    .public-id-box > div {
+        min-width: 0;
+    }
+
+    .public-id-box strong {
+        font-size: 16px;
+        letter-spacing: 0.05em;
+    }
+}
+
+@media (max-width: 420px) {
+    .calendar-navigation h2 {
+        order: -1;
+        width: 100%;
+    }
+
+    .public-id-box .btn-secondary {
+        width: 100%;
+        justify-content: center;
     }
 }
 
