@@ -32,12 +32,22 @@
 
         <div class="auth-form-group">
             <label for="password">Password</label>
-            <input
-                type="password"
-                id="password"
-                name="password"
-                placeholder="Masukkan password kamu"
-                required>
+            <div class="password-input-wrapper">
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    placeholder="Masukkan password kamu"
+                    required>
+                <button
+                    type="button"
+                    class="password-toggle-btn"
+                    data-password-toggle
+                    aria-label="Lihat password"
+                    aria-pressed="false">
+                    <i data-lucide="eye"></i>
+                </button>
+            </div>
 
             @error('password')
                 <small class="error-message">{{ $message }}</small>

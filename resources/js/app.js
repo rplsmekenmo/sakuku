@@ -76,6 +76,25 @@ document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
 renderIcons(document);
 
 // ========================================
+// PASSWORD VISIBILITY TOGGLE
+// ========================================
+
+document.querySelectorAll('[data-password-toggle]').forEach((btn) => {
+    btn.addEventListener('click', () => {
+        const wrapper = btn.closest('.password-input-wrapper');
+        const input = wrapper?.querySelector('input');
+        if (!input) return;
+
+        const isHidden = input.type === 'password';
+        input.type = isHidden ? 'text' : 'password';
+        btn.setAttribute('aria-label', isHidden ? 'Sembunyikan password' : 'Lihat password');
+        btn.setAttribute('aria-pressed', isHidden ? 'true' : 'false');
+        btn.innerHTML = `<i data-lucide="${isHidden ? 'eye-off' : 'eye'}"></i>`;
+        renderIcons(btn);
+    });
+});
+
+// ========================================
 // MOBILE SLIDE-OVER DRAWER SIDEBAR
 // ========================================
 

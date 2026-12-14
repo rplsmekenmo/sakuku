@@ -47,12 +47,22 @@
 
         <div class="auth-form-group">
             <label for="password">Password</label>
-            <input
-                type="password"
-                id="password"
-                name="password"
-                placeholder="Buat password minimal 8 karakter"
-                required>
+            <div class="password-input-wrapper">
+                <input
+                    type="password"
+                    id="password"
+                    name="password"
+                    placeholder="Buat password minimal 8 karakter"
+                    required>
+                <button
+                    type="button"
+                    class="password-toggle-btn"
+                    data-password-toggle
+                    aria-label="Lihat password"
+                    aria-pressed="false">
+                    <i data-lucide="eye"></i>
+                </button>
+            </div>
 
             @error('password')
                 <small class="error-message">{{ $message }}</small>
@@ -61,12 +71,22 @@
 
         <div class="auth-form-group">
             <label for="password_confirmation">Confirm Password</label>
-            <input
-                type="password"
-                id="password_confirmation"
-                name="password_confirmation"
-                placeholder="Konfirmasi password kamu"
-                required>
+            <div class="password-input-wrapper">
+                <input
+                    type="password"
+                    id="password_confirmation"
+                    name="password_confirmation"
+                    placeholder="Konfirmasi password kamu"
+                    required>
+                <button
+                    type="button"
+                    class="password-toggle-btn"
+                    data-password-toggle
+                    aria-label="Lihat password"
+                    aria-pressed="false">
+                    <i data-lucide="eye"></i>
+                </button>
+            </div>
         </div>
 
         <button type="submit" class="auth-submit-button">

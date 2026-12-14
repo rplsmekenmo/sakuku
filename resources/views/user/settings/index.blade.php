@@ -99,11 +99,21 @@
 
             <div class="admin-form-group" style="margin-bottom: 14px;">
                 <label for="current_password">Password Saat Ini <span>*</span></label>
-                <input
-                    type="password"
-                    id="current_password"
-                    name="current_password"
-                    required>
+                <div class="password-input-wrapper">
+                    <input
+                        type="password"
+                        id="current_password"
+                        name="current_password"
+                        required>
+                    <button
+                        type="button"
+                        class="password-toggle-btn"
+                        data-password-toggle
+                        aria-label="Lihat password"
+                        aria-pressed="false">
+                        <i data-lucide="eye"></i>
+                    </button>
+                </div>
                 @error('current_password')
                     <small class="admin-field-error">{{ $message }}</small>
                 @enderror
@@ -111,11 +121,21 @@
 
             <div class="admin-form-group" style="margin-bottom: 14px;">
                 <label for="password">Password Baru <span>*</span></label>
-                <input
-                    type="password"
-                    id="password"
-                    name="password"
-                    required>
+                <div class="password-input-wrapper">
+                    <input
+                        type="password"
+                        id="password"
+                        name="password"
+                        required>
+                    <button
+                        type="button"
+                        class="password-toggle-btn"
+                        data-password-toggle
+                        aria-label="Lihat password"
+                        aria-pressed="false">
+                        <i data-lucide="eye"></i>
+                    </button>
+                </div>
                 @error('password')
                     <small class="admin-field-error">{{ $message }}</small>
                 @enderror
@@ -123,11 +143,21 @@
 
             <div class="admin-form-group" style="margin-bottom: 20px;">
                 <label for="password_confirmation">Konfirmasi Password Baru <span>*</span></label>
-                <input
-                    type="password"
-                    id="password_confirmation"
-                    name="password_confirmation"
-                    required>
+                <div class="password-input-wrapper">
+                    <input
+                        type="password"
+                        id="password_confirmation"
+                        name="password_confirmation"
+                        required>
+                    <button
+                        type="button"
+                        class="password-toggle-btn"
+                        data-password-toggle
+                        aria-label="Lihat password"
+                        aria-pressed="false">
+                        <i data-lucide="eye"></i>
+                    </button>
+                </div>
             </div>
 
             <button type="submit" class="btn-primary">

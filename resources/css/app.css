@@ -2835,6 +2835,46 @@ p {
     color: var(--text-muted);
 }
 
+/* PASSWORD VISIBILITY TOGGLE */
+
+.password-input-wrapper {
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.password-input-wrapper input {
+    width: 100%;
+    padding-right: 44px !important;
+}
+
+.password-toggle-btn {
+    position: absolute;
+    right: 8px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    border-radius: 8px;
+    background: transparent;
+    color: var(--text-muted);
+    transition: color var(--transition-fast), background-color var(--transition-fast);
+}
+
+.password-toggle-btn:hover {
+    color: var(--primary);
+    background: var(--primary-light);
+}
+
+.password-toggle-btn svg {
+    width: 17px;
+    height: 17px;
+}
+
 /* =========================================================
    MOBILE BOTTOM NAVIGATION BAR
 ========================================================= */
@@ -3119,8 +3159,60 @@ p {
         width: 100%;
     }
 
+    .calendar-table-wrapper {
+        overflow-x: visible;
+    }
+
     .financial-calendar-table {
-        min-width: 600px;
+        min-width: 0;
+        width: 100%;
+        table-layout: fixed;
+    }
+
+    .financial-calendar-table th {
+        padding: 8px 2px;
+        font-size: 11px;
+        text-align: center;
+    }
+
+    .financial-calendar-table td {
+        height: 54px;
+        padding: 5px 3px;
+        text-align: center;
+    }
+
+    .calendar-day-number {
+        font-size: 11px;
+        margin-bottom: 4px;
+    }
+
+    .calendar-day-transactions {
+        flex-direction: row;
+        flex-wrap: wrap;
+        justify-content: center;
+        gap: 3px;
+    }
+
+    .calendar-transaction {
+        width: 7px;
+        height: 7px;
+        min-width: 7px;
+        padding: 0;
+        border-radius: 50%;
+        overflow: hidden;
+    }
+
+    .calendar-transaction svg,
+    .calendar-transaction span {
+        display: none;
+    }
+
+    .calendar-transaction.income { background: var(--income); }
+    .calendar-transaction.expense { background: var(--expense); }
+    .calendar-transaction.transfer { background: var(--transfer); }
+
+    .calendar-day-transactions > small {
+        display: none;
     }
 }
 
