@@ -25,8 +25,12 @@ class NotificationService
         $notifications = [];
         $today = Carbon::today();
 
-        // 1. Wallet reminders
-        $walletCount = Wallet::where('user_id', $user->id)->count();
+        // 1. Wallet reminders (single aggregate query)
+        $walletStats = Wallet::where('user_id', $user->id)
+            ->selectRaw('COUNT(*) as total, SUM(CASE WHEN is_active = true THEN 1 ELSE 0 END) as active_count')
+            ->first();
+
+        $walletCount = (int) ($walletStats->total ?? 0);
         if ($walletCount === 0) {
             $notifications[] = [
                 'id' => 'wallet-empty',
@@ -37,7 +41,7 @@ class NotificationService
                 'url' => route('user.wallets.create'),
             ];
         } else {
-            $activeWalletCount = Wallet::where('user_id', $user->id)->where('is_active', true)->count();
+            $activeWalletCount = (int) ($walletStats->active_count ?? 0);
             if ($activeWalletCount === 0) {
                 $notifications[] = [
                     'id' => 'wallet-inactive-all',
@@ -50,7 +54,7 @@ class NotificationService
             }
         }
 
-        // 2. Budget alerts (Over Budget or >= 80%)
+        // 2. Budget alerts (Over Budget or >= 80%) — batched in a single expense query
         $activeBudgets = Budget::where('user_id', $user->id)
             ->where('is_active', true)
             ->whereDate('start_date', '<=', $today)
@@ -59,55 +63,83 @@ class NotificationService
             })
             ->get();
 
-        foreach ($activeBudgets as $budget) {
-            if ($budget->period === 'weekly') {
-                $periodStart = $today->copy()->startOfWeek();
-                $periodEnd = $today->copy()->endOfWeek();
-            } elseif ($budget->period === 'monthly') {
-                $periodStart = $today->copy()->startOfMonth();
-                $periodEnd = $today->copy()->endOfMonth();
-            } else {
-                $periodStart = $today->copy()->startOfYear();
-                $periodEnd = $today->copy()->endOfYear();
+        if ($activeBudgets->isNotEmpty()) {
+            $budgetWindows = [];
+            $minDate = null;
+            $maxDate = null;
+
+            foreach ($activeBudgets as $budget) {
+                if ($budget->period === 'weekly') {
+                    $periodStart = $today->copy()->startOfWeek();
+                    $periodEnd = $today->copy()->endOfWeek();
+                } elseif ($budget->period === 'monthly') {
+                    $periodStart = $today->copy()->startOfMonth();
+                    $periodEnd = $today->copy()->endOfMonth();
+                } else {
+                    $periodStart = $today->copy()->startOfYear();
+                    $periodEnd = $today->copy()->endOfYear();
+                }
+
+                $periodStart = $periodStart->max($budget->start_date);
+                if ($budget->end_date) {
+                    $periodEnd = $periodEnd->min($budget->end_date);
+                }
+
+                $startStr = $periodStart->toDateString();
+                $endStr = $periodEnd->toDateString();
+
+                $budgetWindows[$budget->id] = [$startStr, $endStr];
+                $minDate = $minDate === null || $startStr < $minDate ? $startStr : $minDate;
+                $maxDate = $maxDate === null || $endStr > $maxDate ? $endStr : $maxDate;
             }
 
-            $periodStart = $periodStart->max($budget->start_date);
-            if ($budget->end_date) {
-                $periodEnd = $periodEnd->min($budget->end_date);
-            }
-
-            $spentQuery = Transaction::where('user_id', $user->id)
+            $expenses = Transaction::where('user_id', $user->id)
                 ->where('type', 'expense')
-                ->whereBetween('transaction_date', [
-                    $periodStart->toDateString(),
-                    $periodEnd->toDateString(),
-                ]);
+                ->whereBetween('transaction_date', [$minDate, $maxDate])
+                ->select(['category_id', 'transaction_date', 'amount'])
+                ->get();
 
-            if ($budget->category_id) {
-                $spentQuery->where('category_id', $budget->category_id);
-            }
+            foreach ($activeBudgets as $budget) {
+                [$startStr, $endStr] = $budgetWindows[$budget->id];
+                $spent = 0.0;
 
-            $spent = (float) $spentQuery->sum('amount');
-            $percentage = $budget->amount > 0 ? ($spent / (float) $budget->amount) * 100 : 0;
+                foreach ($expenses as $expense) {
+                    $txDate = $expense->transaction_date instanceof Carbon
+                        ? $expense->transaction_date->toDateString()
+                        : (string) $expense->transaction_date;
 
-            if ($percentage >= 100) {
-                $notifications[] = [
-                    'id' => 'budget-over-' . $budget->id,
-                    'type' => 'danger',
-                    'icon' => 'alert-circle',
-                    'title' => 'Over Budget: ' . $budget->name,
-                    'message' => 'Pengeluaran mencapai ' . number_format($percentage, 0) . '% dari anggaran.',
-                    'url' => route('user.budgets.index'),
-                ];
-            } elseif ($percentage >= 80) {
-                $notifications[] = [
-                    'id' => 'budget-warn-' . $budget->id,
-                    'type' => 'warning',
-                    'icon' => 'alert-triangle',
-                    'title' => 'Budget Hampir Habis: ' . $budget->name,
-                    'message' => 'Terpakai ' . number_format($percentage, 0) . '% dari batas anggaran.',
-                    'url' => route('user.budgets.index'),
-                ];
+                    if ($txDate < $startStr || $txDate > $endStr) {
+                        continue;
+                    }
+
+                    if ($budget->category_id && (int) $expense->category_id !== (int) $budget->category_id) {
+                        continue;
+                    }
+
+                    $spent += (float) $expense->amount;
+                }
+
+                $percentage = $budget->amount > 0 ? ($spent / (float) $budget->amount) * 100 : 0;
+
+                if ($percentage >= 100) {
+                    $notifications[] = [
+                        'id' => 'budget-over-' . $budget->id,
+                        'type' => 'danger',
+                        'icon' => 'alert-circle',
+                        'title' => 'Over Budget: ' . $budget->name,
+                        'message' => 'Pengeluaran mencapai ' . number_format($percentage, 0) . '% dari anggaran.',
+                        'url' => route('user.budgets.index'),
+                    ];
+                } elseif ($percentage >= 80) {
+                    $notifications[] = [
+                        'id' => 'budget-warn-' . $budget->id,
+                        'type' => 'warning',
+                        'icon' => 'alert-triangle',
+                        'title' => 'Budget Hampir Habis: ' . $budget->name,
+                        'message' => 'Terpakai ' . number_format($percentage, 0) . '% dari batas anggaran.',
+                        'url' => route('user.budgets.index'),
+                    ];
+                }
             }
         }
 

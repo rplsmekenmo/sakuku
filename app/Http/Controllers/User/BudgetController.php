@@ -20,9 +20,12 @@ class BudgetController extends Controller
             ->latest()
             ->paginate(10);
 
-        foreach ($budgets as $budget) {
-            $today = Carbon::today();
+        $today = Carbon::today();
+        $activeWindows = [];
+        $minDate = null;
+        $maxDate = null;
 
+        foreach ($budgets as $budget) {
             // Default progress
             $budget->spent = 0;
             $budget->remaining = $budget->amount;
@@ -61,31 +64,57 @@ class BudgetController extends Controller
                 $periodEnd = $periodEnd->min($budget->end_date);
             }
 
-            // Hitung pengeluaran
-            $query = Transaction::where('user_id', Auth::id())
+            $startStr = $periodStart->toDateString();
+            $endStr = $periodEnd->toDateString();
+
+            $activeWindows[$budget->id] = [$startStr, $endStr];
+            $minDate = $minDate === null || $startStr < $minDate ? $startStr : $minDate;
+            $maxDate = $maxDate === null || $endStr > $maxDate ? $endStr : $maxDate;
+        }
+
+        if (!empty($activeWindows)) {
+            $expenses = Transaction::where('user_id', Auth::id())
                 ->where('type', 'expense')
-                ->whereBetween('transaction_date', [
-                    $periodStart->toDateString(),
-                    $periodEnd->toDateString(),
-                ]);
+                ->whereBetween('transaction_date', [$minDate, $maxDate])
+                ->select(['category_id', 'transaction_date', 'amount'])
+                ->get();
 
-            if ($budget->category_id) {
-                $query->where('category_id', $budget->category_id);
-            }
+            foreach ($budgets as $budget) {
+                if (!isset($activeWindows[$budget->id])) {
+                    continue;
+                }
 
-            $spent = $query->sum('amount');
+                [$startStr, $endStr] = $activeWindows[$budget->id];
+                $spent = 0.0;
 
-            // Hitung progress
-            $budget->spent = $spent;
-            $budget->remaining = $budget->amount - $spent;
-            $budget->percentage = ($spent / $budget->amount) * 100;
+                foreach ($expenses as $expense) {
+                    $txDate = $expense->transaction_date instanceof Carbon
+                        ? $expense->transaction_date->toDateString()
+                        : (string) $expense->transaction_date;
 
-            if ($budget->percentage >= 100) {
-                $budget->budget_condition = 'Over Budget';
-            } elseif ($budget->percentage >= 80) {
-                $budget->budget_condition = 'Hampir Habis';
-            } else {
-                $budget->budget_condition = 'Aman';
+                    if ($txDate < $startStr || $txDate > $endStr) {
+                        continue;
+                    }
+
+                    if ($budget->category_id && (int) $expense->category_id !== (int) $budget->category_id) {
+                        continue;
+                    }
+
+                    $spent += (float) $expense->amount;
+                }
+
+                // Hitung progress
+                $budget->spent = $spent;
+                $budget->remaining = $budget->amount - $spent;
+                $budget->percentage = $budget->amount > 0 ? ($spent / $budget->amount) * 100 : 0;
+
+                if ($budget->percentage >= 100) {
+                    $budget->budget_condition = 'Over Budget';
+                } elseif ($budget->percentage >= 80) {
+                    $budget->budget_condition = 'Hampir Habis';
+                } else {
+                    $budget->budget_condition = 'Aman';
+                }
             }
         }
 

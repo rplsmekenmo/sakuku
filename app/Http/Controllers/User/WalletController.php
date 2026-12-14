@@ -14,6 +14,7 @@ class WalletController extends Controller
     public function index()
     {
         $wallets = Wallet::where('user_id', Auth::id())
+            ->withBalanceSums()
             ->latest()
             ->paginate(10);
 
@@ -23,6 +24,7 @@ class WalletController extends Controller
     public function show(Wallet $wallet)
     {
         $wallet = Wallet::where('user_id', Auth::id())
+            ->withBalanceSums()
             ->findOrFail($wallet->id);
 
         $transactions = Transaction::where('user_id', Auth::id())
@@ -35,8 +37,8 @@ class WalletController extends Controller
             ->latest('id')
             ->paginate(10);
 
-        $incomeTotal = (float) $wallet->transactions()->where('type', 'income')->sum('amount');
-        $expenseTotal = (float) $wallet->transactions()->where('type', 'expense')->sum('amount');
+        $incomeTotal = (float) ($wallet->income_sum ?? 0);
+        $expenseTotal = (float) ($wallet->expense_sum ?? 0);
 
         return view('user.wallets.show', compact(
             'wallet',

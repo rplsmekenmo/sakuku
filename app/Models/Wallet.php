@@ -48,22 +48,42 @@ class Wallet extends Model
         );
     }
 
+    // Eager-load aggregated transaction sums to avoid N+1 queries on current_balance
+    public function scopeWithBalanceSums($query)
+    {
+        return $query
+            ->withSum(['transactions as income_sum' => fn ($q) => $q->where('type', 'income')], 'amount')
+            ->withSum(['transactions as expense_sum' => fn ($q) => $q->where('type', 'expense')], 'amount')
+            ->withSum(['transactions as transfer_out_sum' => fn ($q) => $q->where('type', 'transfer')], 'amount')
+            ->withSum(['receivedTransfers as transfer_in_sum' => fn ($q) => $q->where('type', 'transfer')], 'amount');
+    }
+
     // Calculate Current Wallet Balance
     public function getCurrentBalanceAttribute(): float
     {
-        $income = $this->transactions()
-            ->where('type', 'income')
-            ->sum('amount');
+        if (
+            array_key_exists('income_sum', $this->attributes) &&
+            array_key_exists('expense_sum', $this->attributes) &&
+            array_key_exists('transfer_out_sum', $this->attributes) &&
+            array_key_exists('transfer_in_sum', $this->attributes)
+        ) {
+            return (float) $this->initial_balance
+                + (float) ($this->attributes['income_sum'] ?? 0)
+                - (float) ($this->attributes['expense_sum'] ?? 0)
+                - (float) ($this->attributes['transfer_out_sum'] ?? 0)
+                + (float) ($this->attributes['transfer_in_sum'] ?? 0);
+        }
 
-        $expense = $this->transactions()
-            ->where('type', 'expense')
-            ->sum('amount');
+        $totalsByType = $this->transactions()
+            ->selectRaw('type, COALESCE(SUM(amount), 0) as total')
+            ->groupBy('type')
+            ->pluck('total', 'type');
 
-        $transferOut = $this->transactions()
-            ->where('type', 'transfer')
-            ->sum('amount');
+        $income = (float) ($totalsByType['income'] ?? 0);
+        $expense = (float) ($totalsByType['expense'] ?? 0);
+        $transferOut = (float) ($totalsByType['transfer'] ?? 0);
 
-        $transferIn = $this->receivedTransfers()
+        $transferIn = (float) $this->receivedTransfers()
             ->where('type', 'transfer')
             ->sum('amount');
 

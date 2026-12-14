@@ -12,28 +12,25 @@ class DashboardController extends Controller
 {
     public function index()
     {
-        // Statistik Pengguna
-        $totalUsers = User::where('role', 'user')->count();
+        // Statistik Pengguna (single aggregate query)
+        $userStats = User::where('role', 'user')
+            ->selectRaw('COUNT(*) as total, SUM(CASE WHEN is_active = true THEN 1 ELSE 0 END) as active_count, SUM(CASE WHEN is_active = false THEN 1 ELSE 0 END) as inactive_count')
+            ->first();
 
-        $activeUsers = User::where('role', 'user')
-            ->where('is_active', true)
-            ->count();
-
-        $inactiveUsers = User::where('role', 'user')
-            ->where('is_active', false)
-            ->count();
+        $totalUsers = (int) ($userStats->total ?? 0);
+        $activeUsers = (int) ($userStats->active_count ?? 0);
+        $inactiveUsers = (int) ($userStats->inactive_count ?? 0);
 
         // Statistik Kategori
         $totalCategories = Category::count();
 
-        // Statistik Transaksi
-        $totalTransactions = Transaction::count();
+        // Statistik Transaksi (single aggregate query)
+        $txStats = Transaction::selectRaw("COUNT(*) as total, COALESCE(SUM(CASE WHEN type = 'income' THEN amount ELSE 0 END), 0) as total_income, COALESCE(SUM(CASE WHEN type = 'expense' THEN amount ELSE 0 END), 0) as total_expense")
+            ->first();
 
-        $totalIncome = Transaction::where('type', 'income')
-            ->sum('amount');
-
-        $totalExpense = Transaction::where('type', 'expense')
-            ->sum('amount');
+        $totalTransactions = (int) ($txStats->total ?? 0);
+        $totalIncome = (float) ($txStats->total_income ?? 0);
+        $totalExpense = (float) ($txStats->total_expense ?? 0);
 
         // Pengguna Terbaru
         $latestUsers = User::where('role', 'user')

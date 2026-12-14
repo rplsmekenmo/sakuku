@@ -1,4 +1,4 @@
-const CACHE_NAME = 'sakuku-pwa-v1';
+const CACHE_NAME = 'sakuku-pwa-v2';
 const PRECACHE_ASSETS = [
     '/manifest.webmanifest',
     '/icons/icon-192.png',
@@ -29,9 +29,63 @@ self.addEventListener('fetch', (event) => {
     if (event.request.method !== 'GET') return;
 
     const url = new URL(event.request.url);
+
+    // Cache Google Fonts stylesheets & font files for instant rendering in PWA/WebView
+    if (url.origin === 'https://fonts.gstatic.com') {
+        event.respondWith(
+            caches.match(event.request).then((cached) => {
+                if (cached) return cached;
+                return fetch(event.request).then((response) => {
+                    if (response && (response.status === 200 || response.type === 'opaque')) {
+                        const copy = response.clone();
+                        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                    }
+                    return response;
+                });
+            })
+        );
+        return;
+    }
+
+    if (url.origin === 'https://fonts.googleapis.com') {
+        event.respondWith(
+            caches.match(event.request).then((cached) => {
+                const fetchPromise = fetch(event.request)
+                    .then((response) => {
+                        if (response && response.status === 200) {
+                            const copy = response.clone();
+                            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                        }
+                        return response;
+                    })
+                    .catch(() => cached);
+
+                return cached || fetchPromise;
+            })
+        );
+        return;
+    }
+
     if (url.origin !== self.location.origin) return;
 
-    // Static built assets & icons: stale-while-revalidate
+    // Content-hashed Vite assets: cache-first (immutable)
+    if (url.pathname.startsWith('/build/assets/')) {
+        event.respondWith(
+            caches.match(event.request).then((cached) => {
+                if (cached) return cached;
+                return fetch(event.request).then((response) => {
+                    if (response && response.status === 200) {
+                        const copy = response.clone();
+                        caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
+                    }
+                    return response;
+                });
+            })
+        );
+        return;
+    }
+
+    // Icons & manifest: stale-while-revalidate
     if (
         url.pathname.startsWith('/build/') ||
         url.pathname.startsWith('/icons/') ||

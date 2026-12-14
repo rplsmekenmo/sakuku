@@ -1,73 +1,6 @@
-import Chart from 'chart.js/auto';
 import '../css/aurora-dashboard.css';
-import './bootstrap';
-import { createIcons, icons } from 'lucide';
-
-window.Chart = Chart;
-
-// ========================================
-// CHART THEME SYSTEM (AURORA LIGHT & DARK)
-// ========================================
-
-function getChartPalette(theme) {
-    const isDark = theme === 'dark';
-
-    return {
-        text: isDark ? '#B8AED6' : '#6B608E',
-        grid: isDark ? '#2D2452' : '#ECE6FA',
-        tooltipBackground: isDark ? '#1E183C' : '#FFFFFF',
-        tooltipText: isDark ? '#F6F3FF' : '#231942',
-        doughnutBorder: isDark ? '#181331' : '#FFFFFF',
-        primaryLine: isDark ? '#A78BFA' : '#7C4DFF',
-        primaryArea: isDark ? 'rgba(167, 139, 250, 0.16)' : 'rgba(124, 77, 255, 0.14)',
-    };
-}
-
-function updateChartTheme(theme) {
-    const colors = getChartPalette(theme);
-
-    Chart.defaults.color = colors.text;
-    Chart.defaults.borderColor = colors.grid;
-    Chart.defaults.font.family = "'Plus Jakarta Sans', sans-serif";
-
-    Chart.defaults.scale.grid.color = colors.grid;
-    Chart.defaults.scale.ticks.color = colors.text;
-
-    Chart.defaults.plugins.tooltip.backgroundColor = colors.tooltipBackground;
-    Chart.defaults.plugins.tooltip.titleColor = colors.tooltipText;
-    Chart.defaults.plugins.tooltip.bodyColor = colors.tooltipText;
-    Chart.defaults.plugins.tooltip.borderColor = colors.grid;
-    Chart.defaults.plugins.tooltip.borderWidth = 1;
-
-    Object.values(Chart.instances).forEach((chart) => {
-        chart.options.color = colors.text;
-
-        if (chart.options.plugins?.legend) {
-            chart.options.plugins.legend.labels = {
-                ...chart.options.plugins.legend.labels,
-                color: colors.text,
-            };
-        }
-
-        if (chart.options.scales) {
-            Object.values(chart.options.scales).forEach((scale) => {
-                scale.ticks = { ...scale.ticks, color: colors.text };
-                scale.grid = { ...scale.grid, color: colors.grid };
-                if (scale.title) {
-                    scale.title.color = colors.text;
-                }
-            });
-        }
-
-        if (chart.config.type === 'doughnut') {
-            chart.data.datasets.forEach((dataset) => {
-                dataset.borderColor = colors.doughnutBorder;
-            });
-        }
-
-        chart.update();
-    });
-}
+import { createIcons } from 'lucide';
+import { appIcons } from './icons';
 
 // ========================================
 // THEME TOGGLE SYSTEM
@@ -75,10 +8,19 @@ function updateChartTheme(theme) {
 
 const themeToggle = document.getElementById('themeToggle');
 const rootElement = document.documentElement;
+let chartThemeUpdater = null;
 
-function applyTheme(theme) {
+function renderIcons(root = document) {
+    createIcons({ icons: appIcons, root });
+}
+
+function applyTheme(theme, { updateIcons = true } = {}) {
     rootElement.setAttribute('data-theme', theme);
-    localStorage.setItem('sakuku-theme', theme);
+    try {
+        localStorage.setItem('sakuku-theme', theme);
+    } catch {
+        // Ignore storage errors in restricted WebViews
+    }
 
     if (themeToggle) {
         const icon = theme === 'dark' ? 'sun' : 'moon';
@@ -91,19 +33,28 @@ function applyTheme(theme) {
             'title',
             theme === 'dark' ? 'Light Mode' : 'Dark Mode'
         );
-        createIcons({ icons });
+        if (updateIcons) {
+            renderIcons(themeToggle);
+        }
     }
 
     document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
         btn.classList.toggle('active', btn.dataset.themeChoice === theme);
     });
 
-    updateChartTheme(theme);
+    if (chartThemeUpdater) {
+        chartThemeUpdater(theme);
+    }
 }
 
-const savedTheme = localStorage.getItem('sakuku-theme');
+let savedTheme = null;
+try {
+    savedTheme = localStorage.getItem('sakuku-theme');
+} catch {
+    savedTheme = null;
+}
 const initialTheme = savedTheme === 'dark' ? 'dark' : 'light';
-applyTheme(initialTheme);
+applyTheme(initialTheme, { updateIcons: false });
 
 if (themeToggle) {
     themeToggle.addEventListener('click', () => {
@@ -119,10 +70,10 @@ document.querySelectorAll('[data-theme-choice]').forEach((btn) => {
 });
 
 // ========================================
-// LUCIDE ICONS
+// LUCIDE ICONS (SINGLE PASS)
 // ========================================
 
-createIcons({ icons });
+renderIcons(document);
 
 // ========================================
 // MOBILE SLIDE-OVER DRAWER SIDEBAR
@@ -180,7 +131,7 @@ if (quickAddBtn && quickAddMenu) {
     });
 
     document.addEventListener('click', (e) => {
-        if (!quickAddMenu.contains(e.target) && !quickAddBtn.contains(e.target)) {
+        if (!quickAddMenu.hasAttribute('hidden') && !quickAddMenu.contains(e.target) && !quickAddBtn.contains(e.target)) {
             quickAddMenu.setAttribute('hidden', '');
             quickAddBtn.setAttribute('aria-expanded', 'false');
             quickAddBtn.classList.remove('open');
@@ -217,8 +168,8 @@ if (notificationToggle && notificationDropdown) {
 
     const refreshBadge = () => {
         if (!notificationBadge) return;
-        const readIds = getReadIds();
-        const unreadCount = currentIds.filter((id) => !readIds.includes(id)).length;
+        const readIds = new Set(getReadIds());
+        const unreadCount = currentIds.filter((id) => !readIds.has(id)).length;
         if (unreadCount <= 0) {
             notificationBadge.setAttribute('hidden', '');
         } else {
@@ -244,7 +195,11 @@ if (notificationToggle && notificationDropdown) {
     if (notificationReadAll) {
         notificationReadAll.addEventListener('click', () => {
             const merged = Array.from(new Set([...getReadIds(), ...currentIds]));
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(merged));
+            } catch {
+                // Ignore storage errors
+            }
             refreshBadge();
             notificationDropdown.setAttribute('hidden', '');
             notificationToggle.setAttribute('aria-expanded', 'false');
@@ -253,6 +208,7 @@ if (notificationToggle && notificationDropdown) {
 
     document.addEventListener('click', (e) => {
         if (
+            !notificationDropdown.hasAttribute('hidden') &&
             !notificationDropdown.contains(e.target) &&
             !notificationToggle.contains(e.target)
         ) {
@@ -319,22 +275,6 @@ if (confirmModal) {
         }
     });
 }
-
-document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape') {
-        closeSidebarDrawer();
-        closeConfirmModal();
-        if (quickAddMenu) {
-            quickAddMenu.setAttribute('hidden', '');
-        }
-        if (notificationDropdown) {
-            notificationDropdown.setAttribute('hidden', '');
-        }
-        if (pwaGuideModal) {
-            pwaGuideModal.setAttribute('hidden', '');
-        }
-    }
-});
 
 // ========================================
 // PWA SERVICE WORKER & INSTALL TRIGGER
@@ -405,6 +345,22 @@ if (pwaGuideClose && pwaGuideModal) {
     });
 }
 
+document.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') {
+        closeSidebarDrawer();
+        closeConfirmModal();
+        if (quickAddMenu) {
+            quickAddMenu.setAttribute('hidden', '');
+        }
+        if (notificationDropdown) {
+            notificationDropdown.setAttribute('hidden', '');
+        }
+        if (pwaGuideModal) {
+            pwaGuideModal.setAttribute('hidden', '');
+        }
+    }
+});
+
 // ========================================
 // ICON & COLOR PICKER
 // ========================================
@@ -413,10 +369,12 @@ document.querySelectorAll('[data-picker-group]').forEach((group) => {
     const iconInput = group.querySelector('[data-icon-input]');
     const colorInput = group.querySelector('[data-color-input]');
     const colorHexLabel = group.querySelector('[data-color-hex]');
+    const iconButtons = group.querySelectorAll('[data-icon-choice]');
+    const colorSwatches = group.querySelectorAll('[data-color-choice]');
 
-    group.querySelectorAll('[data-icon-choice]').forEach((btn) => {
+    iconButtons.forEach((btn) => {
         btn.addEventListener('click', () => {
-            group.querySelectorAll('[data-icon-choice]').forEach((item) => item.classList.remove('selected'));
+            iconButtons.forEach((item) => item.classList.remove('selected'));
             btn.classList.add('selected');
             if (iconInput) {
                 iconInput.value = btn.dataset.iconChoice || '';
@@ -429,7 +387,7 @@ document.querySelectorAll('[data-picker-group]').forEach((group) => {
         if (colorHexLabel) {
             colorHexLabel.textContent = normalized;
         }
-        group.querySelectorAll('[data-color-choice]').forEach((swatch) => {
+        colorSwatches.forEach((swatch) => {
             swatch.classList.toggle(
                 'selected',
                 (swatch.dataset.colorChoice || '').toUpperCase() === normalized
@@ -437,7 +395,7 @@ document.querySelectorAll('[data-picker-group]').forEach((group) => {
         });
     };
 
-    group.querySelectorAll('[data-color-choice]').forEach((swatch) => {
+    colorSwatches.forEach((swatch) => {
         swatch.addEventListener('click', () => {
             const color = swatch.dataset.colorChoice || '#7C4DFF';
             if (colorInput) {
@@ -465,10 +423,10 @@ document.querySelectorAll('[data-copy-text]').forEach((btn) => {
             await navigator.clipboard.writeText(text);
             const original = btn.innerHTML;
             btn.innerHTML = '<i data-lucide="check"></i> Tersalin';
-            createIcons({ icons });
+            renderIcons(btn);
             setTimeout(() => {
                 btn.innerHTML = original;
-                createIcons({ icons });
+                renderIcons(btn);
             }, 1800);
         } catch {
             // Fallback silent
@@ -494,8 +452,9 @@ if (calendarDataEl && calendarDetailPanel) {
     const detailTitle = document.getElementById('calendarDetailDate');
     const detailSummary = document.getElementById('calendarDetailSummary');
     const detailList = document.getElementById('calendarDetailList');
+    const rupiahFormatter = new Intl.NumberFormat('id-ID');
 
-    const formatRp = (num) => 'Rp ' + new Intl.NumberFormat('id-ID').format(Number(num || 0));
+    const formatRp = (num) => 'Rp ' + rupiahFormatter.format(Number(num || 0));
 
     const renderCalendarDay = (dayKey, displayLabel) => {
         const items = calendarMap[dayKey] || [];
@@ -550,7 +509,6 @@ if (calendarDataEl && calendarDetailPanel) {
         });
     });
 
-    // Auto-select first day with transactions or today
     const firstActiveCell =
         document.querySelector('[data-calendar-day].has-transactions') ||
         document.querySelector('[data-calendar-day].current-month-day');
@@ -564,188 +522,25 @@ if (calendarDataEl && calendarDetailPanel) {
 // PROGRESS BARS
 // ========================================
 
-document.querySelectorAll('.budget-progress-bar[data-progress]').forEach((bar) => {
+document.querySelectorAll('.budget-progress-bar[data-progress], .progress-bar[data-progress]').forEach((bar) => {
     const progress = Number(bar.dataset.progress);
     bar.style.width = `${Math.min(100, Math.max(0, progress))}%`;
 });
 
-document.querySelectorAll('.progress-bar[data-progress]').forEach((bar) => {
-    const progress = Number(bar.dataset.progress);
-    bar.style.width = `${Math.min(Math.max(progress, 0), 100)}%`;
-});
-
 // ========================================
-// CHARTS
+// CHARTS (LAZY-LOADED ONLY ON CHART PAGES)
 // ========================================
 
-const palette = getChartPalette(initialTheme);
+const hasChartsOnPage = Boolean(
+    document.getElementById('incomeExpenseChart') ||
+    document.getElementById('expenseCategoryChart') ||
+    document.getElementById('adminTransactionChart') ||
+    document.getElementById('dashboardOverviewChart')
+);
 
-// 1. Reports: Income vs Expense Trend Chart
-const chartCanvas = document.getElementById('incomeExpenseChart');
-
-if (chartCanvas) {
-    const incomeData = JSON.parse(chartCanvas.dataset.income || '[]');
-    const expenseData = JSON.parse(chartCanvas.dataset.expense || '[]');
-    const customLabels = chartCanvas.dataset.labels ? JSON.parse(chartCanvas.dataset.labels) : null;
-    const labels = customLabels || incomeData.map((_, index) => `Tgl ${index + 1}`);
-
-    new Chart(chartCanvas, {
-        type: 'line',
-        data: {
-            labels,
-            datasets: [
-                {
-                    label: 'Pemasukan',
-                    data: incomeData,
-                    borderColor: '#10B981',
-                    backgroundColor: 'rgba(16, 185, 129, 0.12)',
-                    fill: true,
-                    tension: 0.4,
-                },
-                {
-                    label: 'Pengeluaran',
-                    data: expenseData,
-                    borderColor: '#F43F5E',
-                    backgroundColor: 'rgba(244, 63, 94, 0.12)',
-                    fill: true,
-                    tension: 0.4,
-                },
-            ],
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { intersect: false, mode: 'index' },
-            plugins: { legend: { position: 'top' } },
-            scales: { y: { beginAtZero: true } },
-        },
-    });
-}
-
-// 2. Reports: Expense Category Doughnut Chart
-const categoryCanvas = document.getElementById('expenseCategoryChart');
-
-if (categoryCanvas) {
-    const categoryLabels = JSON.parse(categoryCanvas.dataset.labels || '[]');
-    const categoryValues = JSON.parse(categoryCanvas.dataset.values || '[]');
-    const categoryColors = [
-        '#7C4DFF', '#65D5F2', '#10B981', '#F59E0B', '#F43F5E',
-        '#A879ED', '#3B82F6', '#EC4899', '#14B8A6', '#F97316',
-    ];
-
-    new Chart(categoryCanvas, {
-        type: 'doughnut',
-        data: {
-            labels: categoryLabels,
-            datasets: [
-                {
-                    data: categoryValues,
-                    backgroundColor: categoryLabels.map(
-                        (_, index) => categoryColors[index % categoryColors.length]
-                    ),
-                    borderWidth: 2,
-                    borderColor: palette.doughnutBorder,
-                    hoverOffset: 8,
-                },
-            ],
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: {
-                legend: { position: 'bottom' },
-                tooltip: {
-                    callbacks: {
-                        label: (context) =>
-                            `${context.label}: Rp ${new Intl.NumberFormat('id-ID').format(context.parsed)}`,
-                    },
-                },
-            },
-            cutout: '65%',
-        },
-    });
-}
-
-// 3. Admin: Transaction Activity Chart
-const adminTransactionCanvas = document.getElementById('adminTransactionChart');
-
-if (adminTransactionCanvas) {
-    const labels = JSON.parse(adminTransactionCanvas.dataset.labels || '[]');
-    const values = JSON.parse(adminTransactionCanvas.dataset.values || '[]');
-
-    new Chart(adminTransactionCanvas, {
-        type: 'line',
-        data: {
-            labels,
-            datasets: [
-                {
-                    label: 'Transactions',
-                    data: values,
-                    borderColor: palette.primaryLine,
-                    backgroundColor: palette.primaryArea,
-                    borderWidth: 2.5,
-                    fill: true,
-                    tension: 0.4,
-                    pointRadius: 3,
-                    pointHoverRadius: 6,
-                },
-            ],
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: {
-                y: {
-                    beginAtZero: true,
-                    ticks: { precision: 0 },
-                },
-            },
-        },
-    });
-}
-
-// 4. User Dashboard: Financial Overview Chart (Line / Smooth Aurora matching Insights)
-const dashboardOverviewCanvas = document.getElementById('dashboardOverviewChart');
-
-if (dashboardOverviewCanvas) {
-    const labels = JSON.parse(dashboardOverviewCanvas.dataset.labels || '[]');
-    const incomeData = JSON.parse(dashboardOverviewCanvas.dataset.income || '[]');
-    const expenseData = JSON.parse(dashboardOverviewCanvas.dataset.expense || '[]');
-
-    new Chart(dashboardOverviewCanvas, {
-        type: 'line',
-        data: {
-            labels,
-            datasets: [
-                {
-                    label: 'Pemasukan',
-                    data: incomeData,
-                    borderColor: '#10B981',
-                    backgroundColor: 'rgba(16, 185, 129, 0.14)',
-                    borderWidth: 2.5,
-                    fill: true,
-                    tension: 0.4,
-                    pointRadius: 3,
-                },
-                {
-                    label: 'Pengeluaran',
-                    data: expenseData,
-                    borderColor: '#8B5CF6',
-                    backgroundColor: 'rgba(139, 92, 246, 0.14)',
-                    borderWidth: 2.5,
-                    fill: true,
-                    tension: 0.4,
-                    pointRadius: 3,
-                },
-            ],
-        },
-        options: {
-            responsive: true,
-            maintainAspectRatio: false,
-            interaction: { intersect: false, mode: 'index' },
-            plugins: { legend: { position: 'top' } },
-            scales: { y: { beginAtZero: true } },
-        },
+if (hasChartsOnPage) {
+    import('./charts').then(({ initCharts, updateChartTheme }) => {
+        chartThemeUpdater = updateChartTheme;
+        initCharts(rootElement.getAttribute('data-theme') || initialTheme);
     });
 }

@@ -23,8 +23,10 @@ class FinancialCalendarController extends Controller
         $date = Carbon::createFromDate($year, $month, 1);
 
         $transactions = Transaction::where('user_id', Auth::id())
-            ->whereYear('transaction_date', $year)
-            ->whereMonth('transaction_date', $month)
+            ->whereBetween('transaction_date', [
+                $date->copy()->startOfMonth()->toDateString(),
+                $date->copy()->endOfMonth()->toDateString(),
+            ])
             ->with(['wallet', 'category', 'destinationWallet'])
             ->orderBy('transaction_date')
             ->get();
