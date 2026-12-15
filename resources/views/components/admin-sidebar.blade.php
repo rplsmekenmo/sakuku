@@ -1,7 +1,7 @@
 <div class="sidebar-header-row">
     <div class="sidebar-brand">
         <h2>
-            <i data-lucide="wallet" class="brand-icon"></i>
+            <img src="{{ asset('icons/icon-192.png') }}" alt="SakuKu" class="brand-logo">
             <span>SakuKu</span>
         </h2>
         <p>Administrator Panel</p>
